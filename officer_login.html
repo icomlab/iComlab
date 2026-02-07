@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>iComlab - Officer Scanner</title>
+    
+    <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-database-compat.js"></script>
+    
+    <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+        /* Unified Theme */
+        :root {
+            --accent: #9d4edd;
+            --glass-bg: rgba(0, 0, 0, 0.65);
+            --border: 1px solid rgba(255, 255, 255, 0.1);
+            --text: #ffffff;
+            --success: #00b894;
+            --warning: #fdcb6e;
+            --error: #ff7675;
+        }
+
+        /* HIDE SCROLLBAR GLOBALLY */
+        ::-webkit-scrollbar {
+            display: none;
+        }
+        body { -ms-overflow-style: none; scrollbar-width: none; }
+
+        body {
+            font-family: 'Segoe UI', sans-serif;
+            background: url('bg-selection.jpg') center/cover fixed;
+            color: var(--text);
+            margin: 0;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px; /* Add padding for small screens */
+            box-sizing: border-box;
+        }
+
+        .card {
+            background: var(--glass-bg);
+            backdrop-filter: blur(20px);
+            padding: 40px;
+            border-radius: 20px;
+            width: 100%;
+            max-width: 400px;
+            text-align: center;
+            border: var(--border);
+            box-shadow: 0 25px 50px rgba(0,0,0,0.5);
+            position: relative;
+            /* Removed max-height and overflow to prevent internal scrolling */
+        }
+
+        h1 { margin: 0 0 20px 0; font-weight: 800; letter-spacing: 1px; }
+        h1 span { color: var(--accent); }
+
+        /* SCANNER AREA */
+        #reader {
+            width: 100%;
+            border-radius: 10px;
+            border: 2px solid rgba(255,255,255,0.2);
+            margin-bottom: 20px;
+            overflow: hidden;
+            background: rgba(0,0,0,0.2);
+        }
+
+        /* SEND REQUEST CONTAINER */
+        .request-container {
+            border-top: 1px solid rgba(255,255,255,0.15);
+            padding-top: 20px;
+            margin-top: 10px;
+        }
+
+        .section-title {
+            font-size: 0.85rem;
+            color: rgba(255,255,255,0.6);
+            margin-bottom: 15px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .input-group { margin-bottom: 15px; position: relative; text-align: left; }
+        .input-group i { position: absolute; left: 15px; top: 50%; transform: translateY(-50%); color: var(--accent); }
+        
+        input {
+            width: 100%;
+            padding: 12px 12px 12px 40px;
+            background: rgba(255,255,255,0.05);
+            border: var(--border);
+            color: white;
+            border-radius: 8px;
+            outline: none;
+            box-sizing: border-box;
+            transition: 0.3s;
+        }
+        input:focus { border-color: var(--accent); background: rgba(255,255,255,0.1); }
+
+        .btn {
+            width: 100%;
+            padding: 12px;
+            background: var(--accent);
+            border: none;
+            border-radius: 8px;
+            color: white;
+            font-weight: bold;
+            cursor: pointer;
+            transition: 0.3s;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        .btn:hover { transform: translateY(-2px); box-shadow: 0 5px 15px rgba(157, 78, 237, 0.4); }
+
+        .links { margin-top: 25px; display: flex; justify-content: center; font-size: 0.9rem; }
+        .links a { color: rgba(255,255,255,0.5); text-decoration: none; padding: 5px; transition: 0.3s; }
+        .links a:hover { color: white; text-decoration: underline; }
+
+        /* POPUP NOTIFICATION OVERLAY */
+        .overlay {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.95);
+            display: none; flex-direction: column; 
+            justify-content: center; align-items: center;
+            z-index: 100; border-radius: 20px;
+            animation: fadeIn 0.3s ease;
+        }
+        .icon-lg { font-size: 70px; margin-bottom: 15px; }
+        .pop-title { font-size: 1.4rem; font-weight: bold; margin-bottom: 8px; }
+        .pop-desc { color: #ccc; margin-bottom: 25px; font-size: 0.95rem; padding: 0 30px; line-height: 1.5; }
+        
+        .c-success { color: var(--success); }
+        .c-warning { color: var(--warning); }
+        .c-accent { color: var(--accent); }
+
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+    </style>
+</head>
+<body>
+
+    <div class="card">
+        <h1>Officer <span>Scanner</span></h1>
+        
+        <div id="reader"></div>
+        
+        <div class="request-container">
+            <div class="section-title">Manual Request</div>
+            
+            <div class="input-group">
+                <i class="fas fa-id-card"></i>
+                <input type="text" id="mid" placeholder="Student ID (LRN)">
+            </div>
+            
+            <div class="input-group">
+                <i class="fas fa-user"></i>
+                <input type="text" id="mname" placeholder="Name (Optional)">
+            </div>
+            
+            <button class="btn" onclick="handleManualRequest()">SEND REQUEST</button>
+        </div>
+        
+        <div class="links">
+            <a href="selection.html">Back to Selection</a>
+        </div>
+
+        <div id="popup" class="overlay">
+            <div id="p-icon" class="icon-lg"></div>
+            <div id="p-title" class="pop-title"></div>
+            <div id="p-desc" class="pop-desc"></div>
+            <button class="btn" style="width: 50%; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2);" onclick="closePopup()">CLOSE</button>
+        </div>
+    </div>
+
+    <script>
+        // --- 1. FIREBASE CONFIGURATION (PASTE YOUR KEYS HERE) ---
+        const firebaseConfig = {
+            apiKey: "YOUR_API_KEY_HERE",
+            authDomain: "YOUR_PROJECT.firebaseapp.com",
+            databaseURL: "YOUR_DATABASE_URL",
+            projectId: "YOUR_PROJECT_ID",
+            storageBucket: "YOUR_BUCKET",
+            messagingSenderId: "SENDER_ID",
+            appId: "APP_ID"
+        };
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+
+        let isProcessing = false;
+
+        // --- 2. LOGIC: CHECK STATUS BEFORE SENDING ---
+        function processInput(id, name) {
+            if (isProcessing) return;
+            isProcessing = true;
+            if (html5QrcodeScanner) html5QrcodeScanner.pause();
+
+            const studentName = name || "Scanned Student";
+
+            // CHECK: Is student already active?
+            db.ref('logs').orderByChild('id').equalTo(id).once('value', snapshot => {
+                let isActive = false;
+                let logData = null;
+
+                if (snapshot.exists()) {
+                    snapshot.forEach(child => {
+                        const val = child.val();
+                        if (val.status === "Active") {
+                            isActive = true;
+                            logData = val;
+                        }
+                    });
+                }
+
+                if (isActive) {
+                    showPopup("✅", "ACCESS GRANTED", `Student is already Active.<br>PC: ${logData.pc}`, "c-success");
+                } else {
+                    // CHECK: Is request already pending?
+                    db.ref('requests').orderByChild('id').equalTo(id).once('value', reqSnapshot => {
+                        let isPending = false;
+                        if (reqSnapshot.exists()) {
+                            reqSnapshot.forEach(child => {
+                                if (child.val().status === "Pending") isPending = true;
+                            });
+                        }
+
+                        if (isPending) {
+                            showPopup("⏳", "ALREADY WAITING", "Request is pending.<br>Please wait for teacher approval.", "c-warning");
+                        } else {
+                            // SEND NEW REQUEST
+                            sendToTeacher(id, studentName);
+                        }
+                    });
+                }
+            });
+        }
+
+        // --- 3. SEND TO FIREBASE ---
+        function sendToTeacher(id, name) {
+            db.ref('requests').push({
+                id: id,
+                name: name,
+                officer: "Officer Scan",
+                time: new Date().toLocaleTimeString('en-US'),
+                status: "Pending"
+            }).then(() => {
+                showPopup("🔔", "REQUEST SENT", "Notification sent to Teacher.<br>Waiting for approval...", "c-accent");
+            }).catch(err => {
+                showPopup("❌", "ERROR", "Connection Failed", "c-warning");
+            });
+        }
+
+        // --- 4. UI FUNCTIONS ---
+        function showPopup(icon, title, desc, colorClass) {
+            document.getElementById('p-icon').innerText = icon;
+            document.getElementById('p-title').innerText = title;
+            document.getElementById('p-title').className = "pop-title " + colorClass;
+            document.getElementById('p-desc').innerHTML = desc;
+            document.getElementById('popup').style.display = "flex";
+        }
+
+        function closePopup() {
+            document.getElementById('popup').style.display = "none";
+            isProcessing = false;
+            
+            // Clear inputs
+            document.getElementById('mid').value = "";
+            document.getElementById('mname').value = "";
+            
+            // Resume Scanner
+            if (html5QrcodeScanner) html5QrcodeScanner.resume();
+        }
+
+        function handleManualRequest() {
+            const id = document.getElementById('mid').value.trim();
+            const name = document.getElementById('mname').value.trim();
+            
+            if (!id) {
+                alert("Please enter Student ID");
+                return;
+            }
+            processInput(id, name || "Manual Request");
+        }
+
+        // --- 5. SCANNER INIT ---
+        function onScanSuccess(decodedText) {
+            let id = decodedText;
+            let name = "";
+            if (decodedText.includes('|')) {
+                const parts = decodedText.split('|');
+                id = parts[0];
+                name = parts[1];
+            }
+            processInput(id, name);
+        }
+
+        let html5QrcodeScanner = new Html5QrcodeScanner("reader", { fps: 10, qrbox: {width: 250, height: 250} }, false);
+        html5QrcodeScanner.render(onScanSuccess);
+
+    </script>
+</body>
+</html>

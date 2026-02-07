@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>iComlab - Teacher Dashboard</title>
+    
+    <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-database-compat.js"></script>
+
+    <style>
+        :root {
+            --accent-purple: #9d4edd;
+            --glass-bg: rgba(0, 0, 0, 0.4);
+            --glass-border: 1px solid rgba(255, 255, 255, 0.1);
+            --text-color: #ffffff;
+            --text-muted: rgba(255, 255, 255, 0.6);
+            --danger-color: #ff4d4d;
+            --success-color: #00ff80;
+        }
+
+        body {
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            margin: 0;
+            color: var(--text-color);
+            background-image: url('bg-selection.jpg');
+            background-size: cover;
+            background-position: center;
+            background-repeat: no-repeat;
+            background-attachment: fixed;
+            min-height: 100vh;
+        }
+
+        /* --- NAVBAR --- */
+        .nav-container {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 15px 40px;
+            background: rgba(0, 0, 0, 0.3);
+            backdrop-filter: blur(10px);
+            border-bottom: var(--glass-border);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        .brand { font-size: 1.5rem; font-weight: 800; letter-spacing: 1px; }
+        .brand span { color: var(--accent-purple); }
+        .nav-links { display: flex; gap: 10px; }
+
+        .nav-btn {
+            background: transparent;
+            color: var(--text-muted);
+            border: none;
+            padding: 10px 20px;
+            cursor: pointer;
+            font-weight: 600;
+            border-radius: 8px;
+            transition: 0.3s;
+            position: relative; /* For Badge */
+        }
+        .nav-btn:hover { color: white; background: rgba(255,255,255,0.05); }
+        .nav-btn.active {
+            background: var(--accent-purple);
+            color: white;
+            box-shadow: 0 4px 15px rgba(157, 78, 237, 0.3);
+        }
+
+        /* --- NOTIFICATION BADGE --- */
+        .nav-badge {
+            position: absolute;
+            top: -5px;
+            right: -5px;
+            background-color: var(--danger-color);
+            color: white;
+            font-size: 0.7rem;
+            padding: 2px 6px;
+            border-radius: 50%;
+            display: none; 
+            animation: bounce 0.5s;
+        }
+        .nav-badge.show { display: block; }
+        @keyframes bounce { 0% { transform: scale(0); } 50% { transform: scale(1.2); } 100% { transform: scale(1); } }
+
+        .logout-btn {
+            background: transparent;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: white;
+            padding: 8px 20px;
+            border-radius: 50px;
+            cursor: pointer;
+            font-size: 0.8rem;
+            transition: 0.3s;
+        }
+        .logout-btn:hover { background: rgba(255, 40, 40, 0.2); border-color: #ff4d4d; }
+
+        /* --- MAIN CONTENT --- */
+        .main-content { padding: 40px; max-width: 1200px; margin: 0 auto; }
+        .content-section { display: none; animation: fadeIn 0.4s ease; }
+        .content-section.active { display: block; }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .card {
+            background: var(--glass-bg);
+            backdrop-filter: blur(15px);
+            border: var(--glass-border);
+            border-radius: 16px;
+            padding: 30px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+            margin-bottom: 30px;
+        }
+
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 25px;
+        }
+
+        h2 { margin: 0; font-size: 1.8rem; }
+
+        .search-bar {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            padding: 10px 15px;
+            border-radius: 8px;
+            color: white;
+            outline: none;
+            width: 250px;
+        }
+        .search-bar:focus { border-color: var(--accent-purple); }
+
+        /* --- TABLE --- */
+        table { width: 100%; border-collapse: collapse; }
+        th {
+            text-align: left;
+            padding: 15px;
+            color: var(--text-muted);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            font-size: 0.9rem;
+            text-transform: uppercase;
+        }
+        td { padding: 15px; border-bottom: 1px solid rgba(255, 255, 255, 0.05); vertical-align: middle; }
+        tr:hover td { background: rgba(255, 255, 255, 0.03); }
+
+        .badge { padding: 5px 12px; border-radius: 20px; font-size: 0.75rem; font-weight: bold; }
+        .badge.success { background: rgba(0, 255, 128, 0.2); color: #00ff80; }
+        .badge.warning { background: rgba(255, 200, 0, 0.2); color: #ffc800; }
+        .badge.timeout { background: rgba(255, 80, 80, 0.2); color: #ff5050; }
+        .badge.logged-out { background: rgba(150, 150, 150, 0.2); color: #ccc; }
+
+        /* --- ACTION BUTTONS (INBOX) --- */
+        .btn-action {
+            border: none; padding: 8px 14px; border-radius: 6px; 
+            cursor: pointer; font-size: 0.8rem; font-weight: bold; margin-right: 5px; transition: 0.2s;
+            color: white;
+        }
+        .btn-accept { background: rgba(0, 255, 128, 0.2); border: 1px solid var(--success-color); color: var(--success-color); }
+        .btn-accept:hover { background: var(--success-color); color: #000; }
+        
+        .btn-deny { background: rgba(255, 77, 77, 0.2); border: 1px solid var(--danger-color); color: var(--danger-color); }
+        .btn-deny:hover { background: var(--danger-color); color: white; }
+
+        .btn-end-session {
+            background: rgba(255, 77, 77, 0.1);
+            border: 1px solid var(--danger-color);
+            color: var(--danger-color);
+            padding: 6px 12px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.75rem;
+            font-weight: bold;
+            transition: 0.2s;
+        }
+        .btn-end-session:hover { background: var(--danger-color); color: white; }
+
+        /* --- TIMER --- */
+        .timer-display { font-family: 'Courier New', monospace; font-weight: bold; letter-spacing: 1px; color: #00ff80; }
+        .timer-warning { color: #ffc800; animation: pulse 2s infinite; }
+        .timer-expired { color: #ff5050; }
+        .timer-done { color: #666; font-size: 0.85rem; }
+
+        /* --- STATS GRID --- */
+        .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 20px; }
+        .stat-box { text-align: center; transition: 0.3s; position: relative; cursor: pointer; }
+        .stat-box:hover { transform: translateY(-5px); background: rgba(0, 0, 0, 0.6); }
+        .stat-icon { font-size: 2.5rem; margin-bottom: 10px; }
+        .stat-box h3 { font-size: 3rem; margin: 10px 0; color: white; }
+        .stat-box p { color: var(--text-muted); margin: 0; font-size: 1.1rem; }
+        .sub-text { display: block; margin-top: 15px; font-size: 0.8rem; color: var(--accent-purple); font-weight: bold; }
+        .status-indicator { width: 12px; height: 12px; border-radius: 50%; position: absolute; top: 20px; right: 20px; }
+        .active-dot { background: #00ff80; box-shadow: 0 0 10px #00ff80; }
+        .inactive-dot { background: #555; }
+
+        /* --- NOTIFICATION BOX --- */
+        .notif-box {
+            position: fixed; top: -120px; right: 30px;
+            background-color: #1a0033; color: white;
+            padding: 20px 30px; border-radius: 12px;
+            border-left: 6px solid var(--accent-purple);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+            transition: top 0.6s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+            z-index: 9999;
+        }
+        .notif-box.show { top: 30px; }
+        .notif-content { display: flex; align-items: center; gap: 18px; }
+        .notif-icon {
+            background: var(--accent-purple); color: white;
+            border-radius: 50%; width: 28px; height: 28px;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 16px; flex-shrink: 0;
+        }
+        .close-notif { background: none; border: none; color: rgba(255, 255, 255, 0.4); font-size: 24px; cursor: pointer; padding: 0; margin-left: 10px; }
+
+        .empty-msg { text-align: center; padding: 30px; color: rgba(255,255,255,0.4); font-style: italic; }
+
+    </style>
+</head>
+<body>
+
+    <header class="nav-container">
+        <div class="brand">iComlab <span>Teacher Admin</span></div>
+        <nav class="nav-links">
+            <button id="btn-inbox" class="nav-btn" onclick="showSection('inbox')">
+                INBOX <span id="inbox-badge" class="nav-badge">0</span>
+            </button>
+            <button id="btn-history" class="nav-btn active" onclick="showSection('history')">HISTORY</button>
+            <button id="btn-stats" class="nav-btn" onclick="showSection('stats')">STATS</button>
+            <button id="btn-print" class="nav-btn" onclick="showSection('print')">PRINT</button>
+        </nav>
+        <button class="logout-btn" onclick="window.location.href='selection.html'">LOGOUT</button>
+    </header>
+
+    <main class="main-content">
+        
+        <section id="inbox" class="content-section">
+            <div class="card">
+                <div class="card-header">
+                    <h2>Verification Requests</h2>
+                    <p style="color:var(--text-muted); margin:0;">Approve scans from Officer</p>
+                </div>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Name</th>
+                            <th>Grade</th>
+                            <th>Section</th>
+                            <th>Officer</th>
+                            <th>Time Scanned</th>
+                            <th>Status</th> <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="inbox-table-body">
+                        </tbody>
+                </table>
+                <div id="empty-inbox-msg" class="empty-msg">No pending verifications</div>
+            </div>
+        </section>
+
+        <section id="history" class="content-section active">
+            <div class="card">
+                <div class="card-header">
+                    <h2>Usage History</h2>
+                    <input type="text" id="logSearch" placeholder="Search..." class="search-bar" onkeyup="filterLogs()">
+                </div>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Session</th>
+                            <th>LRN</th>
+                            <th>Section</th>
+                            <th>PC No.</th>
+                            <th>Time Log</th>
+                            <th>Time Left</th>
+                            <th>Status</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="history-table-body">
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <section id="stats" class="content-section">
+            <div class="stats-grid">
+                <div class="card stat-box" onclick="showSection('history')">
+                    <div id="dot" class="status-indicator inactive-dot"></div> 
+                    <div class="stat-icon">🖥️</div>
+                    <h3 id="online-count">0</h3>
+                    <p>Active PCs</p>
+                    <span class="sub-text">Currently Active</span>
+                </div>
+                
+                <div class="card stat-box" onclick="showSection('history')">
+                    <div class="stat-icon">👥</div>
+                    <h3 id="visit-count">0</h3>
+                    <p>Total Visits</p>
+                    <span class="sub-text">Today's Traffic</span>
+                </div>
+            </div>
+            
+            <center>
+                <button onclick="clearDatabaseLogs()" style="margin-top: 40px; background: transparent; color: #ff4d4d; border: 1px solid #ff4d4d; padding: 12px 25px; border-radius: 8px; cursor: pointer; transition: 0.3s; opacity: 0.8;">
+                    Clear All Laboratory Logs
+                </button>
+            </center>
+        </section>
+
+        <section id="print" class="content-section">
+            <div class="card print-card" style="text-align: center; padding: 60px;">
+                <div class="print-icon" style="font-size: 60px; margin-bottom: 20px;">📄</div>
+                <h2>Generate Report</h2>
+                <p style="color: rgba(255,255,255,0.7); max-width: 400px; margin: 10px auto 30px auto;">
+                    Export current laboratory usage data into a clean, purple-themed print format.
+                </p>
+                <button class="print-btn" onclick="openPrintView()" style="background: var(--accent-purple); color: white; border: none; padding: 15px 35px; border-radius: 8px; cursor: pointer; font-weight: bold; box-shadow: 0 5px 20px rgba(157, 78, 237, 0.4); transition: 0.3s;">
+                    OPEN PRINT PREVIEW
+                </button>
+            </div>
+        </section>
+
+    </main>
+
+    <div id="notifBox" class="notif-box">
+        <div class="notif-content">
+            <span id="notifIcon" class="notif-icon">✔</span>
+            <div>
+                <strong id="notifTitle" style="display: block; font-size: 0.9rem; opacity: 0.7;">System</strong>
+                <p id="notifMessage" style="margin: 0; font-size: 1rem; font-weight: 500;">Success Message Here</p>
+            </div>
+            <button class="close-notif" onclick="closeNotif()">&times;</button>
+        </div>
+    </div>
+
+    <script>
+        // --- 1. FIREBASE CONFIGURATION (PASTE YOUR KEYS HERE) ---
+        const firebaseConfig = {
+            apiKey: "YOUR_API_KEY_HERE",
+            authDomain: "YOUR_PROJECT.firebaseapp.com",
+            databaseURL: "YOUR_DATABASE_URL",
+            projectId: "YOUR_PROJECT_ID",
+            storageBucket: "YOUR_BUCKET",
+            messagingSenderId: "SENDER_ID",
+            appId: "APP_ID"
+        };
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+
+        // --- 2. GLOBAL VARIABLES ---
+        let pendingRequests = []; // Stores pending request objects
+        let globalLogs = [];      // Stores all history log objects
+
+        function showSection(sectionId) {
+            document.querySelectorAll('.content-section').forEach(sec => sec.classList.remove('active'));
+            document.querySelectorAll('.nav-btn').forEach(btn => btn.classList.remove('active'));
+            document.getElementById(sectionId).classList.add('active');
+            document.getElementById('btn-' + sectionId).classList.add('active');
+        }
+
+        // --- 3. REAL-TIME LISTENERS (FIREBASE) ---
+        
+        // A. Listen for REQUESTS (Inbox)
+        db.ref('requests').on('value', (snapshot) => {
+            const data = snapshot.val();
+            pendingRequests = []; // Reset local array
+
+            if (data) {
+                // Filter only 'Pending' requests
+                Object.keys(data).forEach(key => {
+                    const req = data[key];
+                    if (req.status === 'Pending') {
+                        // Attach Firebase Key for updating later
+                        req.key = key; 
+                        pendingRequests.push(req);
+                    }
+                });
+            }
+            updateInboxUI();
+        });
+
+        // B. Listen for LOGS (History)
+        db.ref('logs').on('value', (snapshot) => {
+            const data = snapshot.val();
+            globalLogs = []; // Reset local array
+
+            if (data) {
+                Object.keys(data).forEach(key => {
+                    const log = data[key];
+                    log.key = key; // Attach Firebase Key
+                    globalLogs.push(log);
+                });
+            }
+            updateHistoryUI();
+        });
+
+        // --- 4. RENDER FUNCTIONS ---
+
+        function updateInboxUI() {
+            const tbody = document.getElementById('inbox-table-body');
+            const badge = document.getElementById('inbox-badge');
+            const emptyMsg = document.getElementById('empty-inbox-msg');
+
+            // Update Badge
+            if (pendingRequests.length > 0) {
+                badge.innerText = pendingRequests.length;
+                badge.classList.add('show');
+                emptyMsg.style.display = 'none';
+            } else {
+                badge.classList.remove('show');
+                emptyMsg.style.display = 'block';
+            }
+
+            // Render Table Rows
+            tbody.innerHTML = '';
+            pendingRequests.forEach(req => {
+                const row = `
+                    <tr>
+                        <td style="font-weight:bold; color:var(--accent-purple)">${req.name}</td>
+                        <td>${req.grade || '---'}</td>
+                        <td>${req.section || '---'}</td>
+                        <td>${req.officer || 'System'}</td>
+                        <td>${req.time}</td>
+                        <td><span class="badge warning">Pending</span></td>
+                        <td>
+                            <button class="btn-action btn-accept" onclick="processRequest('${req.key}', 'accept')">Accept</button>
+                            <button class="btn-action btn-deny" onclick="processRequest('${req.key}', 'deny')">Deny</button>
+                        </td>
+                    </tr>
+                `;
+                tbody.innerHTML += row;
+            });
+        }
+
+        function updateHistoryUI() {
+            const tbody = document.getElementById('history-table-body');
+            const onlineCount = document.getElementById('online-count');
+            const visitCount = document.getElementById('visit-count');
+            const dot = document.getElementById('dot');
+
+            // Sort: Newest First
+            globalLogs.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+
+            // Stats
+            visitCount.innerText = globalLogs.length;
+            const activeCount = globalLogs.filter(i => i.status === "Active").length;
+            onlineCount.innerText = activeCount;
+            activeCount > 0 ? dot.classList.replace('inactive-dot', 'active-dot') : dot.classList.replace('active-dot', 'inactive-dot');
+
+            tbody.innerHTML = '';
+            if (globalLogs.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:50px; opacity:0.5;">No Logs Found</td></tr>';
+                return;
+            }
+
+            globalLogs.forEach((item, index) => {
+                let badgeClass = 'warning';
+                let timerHtml = '<span class="timer-done">--:--:--</span>';
+                let actionHtml = '<span style="color:#555; font-size:0.8rem;">Closed</span>';
+                let timeDisplay = `<div>${item.timeIn}</div>`;
+
+                if (item.status === 'Active') {
+                    badgeClass = 'success';
+                    timerHtml = `<span class="timer-display" data-start="${item.timeIn}">Calculating...</span>`;
+                    actionHtml = `<button onclick="forceLogout('${item.key}')" class="btn-end-session">End Session</button>`;
+                } else if (item.status === 'Timeout') {
+                    badgeClass = 'timeout';
+                    timerHtml = '<span class="timer-expired">Expired</span>';
+                } else {
+                    badgeClass = 'logged-out';
+                    timerHtml = '<span class="timer-done">Done</span>';
+                }
+
+                if(item.timeOut) {
+                    timeDisplay += `<div style="font-size:0.85em; opacity:0.7; margin-top:4px; color:#ff9999;">⬇ ${item.timeOut}</div>`;
+                }
+
+                // Calculate visual session number (Total - Index)
+                const sessionNum = globalLogs.length - index;
+
+                const row = `
+                    <tr>
+                        <td style="font-weight: bold; color: var(--accent-purple);">#${sessionNum}</td>
+                        <td>${item.id}</td>
+                        <td>${item.section || '---'}</td>
+                        <td>PC-${item.pc}</td>
+                        <td>${timeDisplay}</td>
+                        <td>${timerHtml}</td>
+                        <td><span class="badge ${badgeClass}">${item.status}</span></td>
+                        <td>${actionHtml}</td>
+                    </tr>
+                `;
+                tbody.innerHTML += row;
+            });
+            
+            filterLogs();
+            updateLiveTimers();
+        }
+
+        // --- 5. ACTIONS (FIREBASE) ---
+
+        function processRequest(key, action) {
+            // 1. Update Request Status in 'requests' node
+            const status = (action === 'accept') ? 'Accepted' : 'Denied';
+            db.ref('requests/' + key).update({ status: status });
+
+            // 2. If Accepted, Add to 'logs' node
+            if (action === 'accept') {
+                const req = pendingRequests.find(r => r.key === key);
+                if (req) {
+                    db.ref('logs').push({
+                        id: req.id,
+                        section: req.section || "Scanned",
+                        pc: "Officer Desk",
+                        teacher: "Officer Verified",
+                        timeIn: req.time,
+                        status: "Active",
+                        timestamp: Date.now()
+                    });
+                    showNotification("Success", "Student Logged In Successfully");
+                }
+            } else {
+                showNotification("Notice", "Request Denied", true);
+            }
+        }
+
+        function forceLogout(key) {
+            if(confirm("End this session?")) {
+                db.ref('logs/' + key).update({
+                    status: "Logged Out (Teacher)",
+                    timeOut: new Date().toLocaleTimeString('en-US')
+                }).then(() => {
+                    showNotification("Updated", "Session Ended.");
+                });
+            }
+        }
+
+        function clearDatabaseLogs() {
+            if(confirm("⚠️ WARNING: This will DELETE all logs permanently.\nAre you sure?")) {
+                db.ref('logs').remove()
+                    .then(() => showNotification("Success", "All logs cleared."))
+                    .catch(err => showNotification("Error", "Failed to clear logs", true));
+            }
+        }
+
+        // --- 6. UTILS ---
+        
+        function parseTimeString(timeStr) {
+            const date = new Date();
+            const [time, modifier] = timeStr.split(' ');
+            let [hours, minutes, seconds] = time.split(':');
+            if (hours === '12') hours = '00';
+            if (modifier === 'PM') hours = parseInt(hours, 10) + 12;
+            date.setHours(hours, minutes, seconds || 0);
+            return date;
+        }
+
+        function updateLiveTimers() {
+            const timers = document.querySelectorAll('.timer-display');
+            const ONE_HOUR_MS = 1 * 60 * 60 * 1000;
+            const now = new Date();
+
+            timers.forEach(timer => {
+                const startTimeStr = timer.getAttribute('data-start');
+                if(!startTimeStr) return;
+
+                const startTime = parseTimeString(startTimeStr);
+                const diff = (startTime.getTime() + ONE_HOUR_MS) - now;
+
+                if (diff <= 0) {
+                    timer.innerText = "00:00:00";
+                    timer.className = "timer-display timer-expired";
+                } else {
+                    const hours = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+                    const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+                    const seconds = Math.floor((diff % (1000 * 60)) / 1000);
+                    const formatted = (hours < 10 ? "0"+hours : hours) + ":" + (minutes < 10 ? "0"+minutes : minutes) + ":" + (seconds < 10 ? "0"+seconds : seconds);
+                    
+                    timer.innerText = formatted;
+                    timer.className = (diff < 900000) ? "timer-display timer-warning" : "timer-display";
+                }
+            });
+        }
+
+        function filterLogs() {
+            const input = document.getElementById('logSearch').value.toUpperCase();
+            const rows = document.querySelectorAll('#history-table-body tr');
+            rows.forEach(row => {
+                const text = row.textContent.toUpperCase();
+                row.style.display = text.includes(input) ? "" : "none";
+            });
+        }
+
+        function openPrintView() { window.open('print.html', '_blank'); }
+
+        function showNotification(title, message, isError = false) {
+            const notif = document.getElementById('notifBox');
+            document.getElementById('notifTitle').innerText = title;
+            document.getElementById('notifMessage').innerText = message;
+            const icon = document.getElementById('notifIcon');
+            notif.style.borderLeftColor = isError ? "#ff4444" : "#9d4edd";
+            icon.style.backgroundColor = isError ? "#ff4444" : "#9d4edd";
+            icon.innerText = isError ? "!" : "✔";
+            notif.classList.add('show');
+            setTimeout(() => notif.classList.remove('show'), 4000);
+        }
+        function closeNotif() { document.getElementById('notifBox').classList.remove('show'); }
+
+        // --- INIT ---
+        setInterval(updateLiveTimers, 1000);
+        // Note: No need for setInterval(sync, 30000) anymore because Firebase handles real-time updates!
+    </script>
+</body>
+</html>
